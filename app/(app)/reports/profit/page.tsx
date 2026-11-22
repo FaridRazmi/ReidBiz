@@ -47,7 +47,7 @@ export default async function ProfitReportPage({
     price: true,
     createdAt: true,
     status: true,
-    product: { select: { name: true, buyingPrice: true } },
+    product: { select: { id: true, name: true, buyingPrice: true } },
   } as const;
 
   const [monthSales, allSales, monthRentals, allRentals] = await Promise.all([
@@ -85,7 +85,8 @@ export default async function ProfitReportPage({
   // pada bulan tersebut — bukan ikut bilangan sewa. Setiap akaun = satu produk.
   const rentableAccounts = await prisma.product.findMany({
     where: { userId: user.id, isRentable: true },
-    select: { id: true, buyingPrice: true, createdAt: true },
+    select: { id: true, name: true, buyingPrice: true, createdAt: true },
+    orderBy: { name: "asc" },
   });
   const rentalModalOwnedBy = (end: Date) =>
     rentableAccounts
@@ -149,6 +150,27 @@ export default async function ProfitReportPage({
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
   const transactionCount = monthRows.length;
+
+  // Untung ikut account: setiap akaun rentable = satu produk. Hasil = sewa yang
+  // guna akaun tu, modal = kos bulanan akaun tu sekali (bukan ikut bilangan sewa).
+  const accountStats = rentableAccounts.map((account) => {
+    const mine = monthRentals.filter((r) => r.product?.id === account.id);
+    const life = allRentals.filter((r) => r.product?.id === account.id);
+    const monthlyRevenue = mine.reduce((sum, r) => sum + toNumber(r.price), 0);
+    const monthlyCost = account.createdAt < monthEnd ? toNumber(account.buyingPrice) : 0;
+    const lifetimeRevenue = life.reduce((sum, r) => sum + toNumber(r.price), 0);
+    return {
+      id: account.id,
+      name: account.name,
+      rentals: mine.length,
+      revenue: monthlyRevenue,
+      cost: monthlyCost,
+      profit: monthlyRevenue - monthlyCost,
+      lifetimeRentals: life.length,
+      lifetimeRevenue,
+      lifetimeProfit: lifetimeRevenue - toNumber(account.buyingPrice),
+    };
+  });
 
   return (
     <>
@@ -253,6 +275,62 @@ export default async function ProfitReportPage({
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="mb-4">
+        <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
+          <h2 className="h5 mb-0">Profit ikut account — {monthLabel}</h2>
+          <span className="text-muted small">
+            Setiap akaun kira modal sendiri, tak campur dengan akaun lain
+          </span>
+        </div>
+
+        {accountStats.length > 0 ? (
+          <div className="row g-3">
+            {accountStats.map((account) => (
+              <div key={account.id} className="col-md-6">
+                <div className="sb-card h-100">
+                  <div className="sb-card-header">
+                    <h3 className="sb-card-title">{account.name}</h3>
+                    <span className="badge bg-light text-dark border tabular">
+                      {account.rentals} sewa
+                    </span>
+                  </div>
+                  <div className="sb-card-body">
+                    <div className="d-flex justify-content-between align-items-center mb-2">
+                      <span className="text-muted small">Hasil rental</span>
+                      <span className="tabular fw-semibold text-dark">{rm(account.revenue)}</span>
+                    </div>
+                    <div className="d-flex justify-content-between align-items-center mb-2">
+                      <span className="text-muted small">Kos akaun</span>
+                      <span className="tabular text-muted">−{rm(account.cost)}</span>
+                    </div>
+                    <div className="d-flex justify-content-between align-items-center border-top pt-2">
+                      <span className="fw-semibold text-dark">Untung</span>
+                      <span
+                        className={`tabular fw-bold fs-4 ${
+                          account.profit >= 0 ? "text-success" : "text-danger"
+                        }`}
+                      >
+                        {rm(account.profit)}
+                      </span>
+                    </div>
+                    <div className="text-muted small mt-1">
+                      Lifetime: {account.lifetimeRentals} sewa · hasil{" "}
+                      {rm(account.lifetimeRevenue)} · untung {rm(account.lifetimeProfit)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="sb-card">
+            <div className="sb-card-body text-muted small">
+              Belum ada akaun rentable. Tandakan produk sebagai rentable dulu.
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="sb-card">
