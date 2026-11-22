@@ -104,8 +104,15 @@ export default async function ProfitReportPage({
   const lifeSalesRevenue = allSales.reduce((sum, s) => sum + toNumber(s.totalPrice), 0);
   const lifeRentalRevenue = allRentals.reduce((sum, r) => sum + toNumber(r.price), 0);
   const lifeSalesModal = allSales.reduce((sum, s) => sum + saleCost(s), 0);
+
+  // Kos akaun kira setiap bulan akaun tu aktif, bukan sekali sahaja seumur hidup.
+  const monthOrdinal = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth();
+  const currentMonthOrdinal = monthOrdinal(now);
+  const activeMonths = (account: { createdAt: Date }) =>
+    Math.max(1, currentMonthOrdinal - monthOrdinal(account.createdAt) + 1);
+
   const lifeModal = lifeSalesModal + rentableAccounts.reduce(
-    (sum, account) => sum + toNumber(account.buyingPrice),
+    (sum, account) => sum + toNumber(account.buyingPrice) * activeMonths(account),
     0,
   );
   const lifeRevenue = lifeSalesRevenue + lifeRentalRevenue;
@@ -168,7 +175,9 @@ export default async function ProfitReportPage({
       profit: monthlyRevenue - monthlyCost,
       lifetimeRentals: life.length,
       lifetimeRevenue,
-      lifetimeProfit: lifetimeRevenue - toNumber(account.buyingPrice),
+      lifetimeMonths: activeMonths(account),
+      lifetimeProfit:
+        lifetimeRevenue - toNumber(account.buyingPrice) * activeMonths(account),
     };
   });
 
@@ -272,6 +281,9 @@ export default async function ProfitReportPage({
               <div className="text-muted small mt-1">
                 Margin: {lifeMargin.toFixed(1)}% daripada hasil
               </div>
+              <div className="text-muted small mt-2">
+                Modal akaun dikira setiap bulan akaun aktif, bukan sekali sahaja.
+              </div>
             </div>
           </div>
         </div>
@@ -316,8 +328,8 @@ export default async function ProfitReportPage({
                       </span>
                     </div>
                     <div className="text-muted small mt-1">
-                      Lifetime: {account.lifetimeRentals} sewa · hasil{" "}
-                      {rm(account.lifetimeRevenue)} · untung {rm(account.lifetimeProfit)}
+                      Lifetime: {account.lifetimeMonths} bulan · {account.lifetimeRentals} sewa ·
+                      hasil {rm(account.lifetimeRevenue)} · untung {rm(account.lifetimeProfit)}
                     </div>
                   </div>
                 </div>
