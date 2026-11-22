@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { rm, toNumber } from "@/lib/format";
@@ -104,7 +103,8 @@ export default async function ProfitReportPage({
 
   const lifeSalesRevenue = allSales.reduce((sum, s) => sum + toNumber(s.totalPrice), 0);
   const lifeRentalRevenue = allRentals.reduce((sum, r) => sum + toNumber(r.price), 0);
-  const lifeModal = salesModal + rentableAccounts.reduce(
+  const lifeSalesModal = allSales.reduce((sum, s) => sum + saleCost(s), 0);
+  const lifeModal = lifeSalesModal + rentableAccounts.reduce(
     (sum, account) => sum + toNumber(account.buyingPrice),
     0,
   );
@@ -401,12 +401,6 @@ export default async function ProfitReportPage({
             </div>
           )}
         </div>
-      </div>
-
-      <div className="mt-3 no-print">
-        <Link href="/reports/monthly" className="sb-btn sb-btn-secondary sb-btn-sm">
-          ← Monthly Income Receipt
-        </Link>
       </div>
     </>
   );

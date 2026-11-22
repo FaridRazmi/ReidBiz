@@ -104,18 +104,6 @@ export function Sidebar({ username }: { username: string }) {
           "Rentals",
         )}
         {link(
-          "/reports/monthly",
-          pathname.startsWith("/reports"),
-          icon(
-            <>
-              <line x1="18" y1="20" x2="18" y2="10" />
-              <line x1="12" y1="20" x2="12" y2="4" />
-              <line x1="6" y1="20" x2="6" y2="14" />
-            </>,
-          ),
-          "Reports",
-        )}
-        {link(
           "/reports/profit",
           pathname.startsWith("/reports/profit"),
           icon(
@@ -221,17 +209,6 @@ export function MobileNav() {
           <polyline points="12 7 12 12 15.5 14" />
         </svg>
         <span>Rentals</span>
-      </Link>
-      <Link
-        href="/reports/monthly"
-        className={`sb-mobile-tab ${pathname.startsWith("/reports") ? "active" : ""}`}
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <line x1="18" y1="20" x2="18" y2="10" />
-          <line x1="12" y1="20" x2="12" y2="4" />
-          <line x1="6" y1="20" x2="6" y2="14" />
-        </svg>
-        <span>Reports</span>
       </Link>
       <Link
         href="/reports/profit"

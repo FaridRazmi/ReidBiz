@@ -55,6 +55,6 @@ export async function recordSale(
   revalidatePath("/dashboard");
   revalidatePath("/products");
   revalidatePath("/sales/history");
-  revalidatePath("/reports/monthly");
+  revalidatePath("/reports/profit");
   redirect("/sales/history");
 }

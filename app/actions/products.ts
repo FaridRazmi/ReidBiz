@@ -10,7 +10,7 @@ function revalidateApp() {
   revalidatePath("/products");
   revalidatePath("/sales/history");
   revalidatePath("/rentals");
-  revalidatePath("/reports/monthly");
+  revalidatePath("/reports/profit");
 }
 
 function parseMoney(formData: FormData, key: string): number {

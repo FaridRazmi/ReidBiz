@@ -12,7 +12,7 @@ function revalidateAll() {
   revalidatePath("/rentals");
   revalidatePath("/products");
   revalidatePath("/dashboard");
-  revalidatePath("/reports/monthly");
+  revalidatePath("/reports/profit");
 }
 
 export async function createRental(
