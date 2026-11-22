@@ -9,12 +9,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await getSessionUser();
 
   const notifications = await getNotifications(user.id);
-  const isStaff = user.isStaff || user.isSuperuser;
 
   return (
     <>
       <div className="sb-shell">
-        <Sidebar username={user.username} isStaff={isStaff} />
+        <Sidebar username={user.username} />
         <main className="sb-main">
           <Topbar username={user.username} canLogout={authEnabled()} />
           <div className="sb-content">
