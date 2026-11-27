@@ -4,9 +4,18 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { accountExpiryStatus, isDurationType, priceForProduct, rentalEndAt } from "@/lib/rental";
+import {
+  accountExpiryStatus,
+  durationHours,
+  extensionBase,
+  isDurationType,
+  priceForProduct,
+  rentalEndAt,
+} from "@/lib/rental";
+import { formatShopDateTimeFull } from "@/lib/time";
 
 export type RentState = { error?: string };
+export type ExtendState = { error?: string };
 
 function revalidateAll() {
   revalidatePath("/rentals");
@@ -112,6 +121,88 @@ export async function createRental(
 
   revalidateAll();
   redirect("/rentals");
+}
+
+export async function extendRental(
+  _prev: ExtendState,
+  formData: FormData,
+): Promise<ExtendState> {
+  const user = await getSessionUser();
+
+  const id = Number(formData.get("id"));
+  const rental = await prisma.rental.findFirst({
+    where: { id, userId: user.id },
+    include: { product: true },
+  });
+  if (!rental) return { error: "That rental record no longer exists." };
+  if (rental.status === "cancelled") {
+    return { error: "A cancelled rental cannot be extended." };
+  }
+
+  const mode = String(formData.get("extend_type") ?? "");
+  let hours = 0;
+  if (mode === "custom") {
+    hours = Number(formData.get("custom_hours"));
+  } else if (isDurationType(mode)) {
+    hours = durationHours(mode);
+  }
+  if (!Number.isFinite(hours) || hours <= 0) {
+    return { error: "Choose how much time to add." };
+  }
+  if (hours > 24 * 365) {
+    return { error: "That is more than a year of extra time. Pick a shorter extension." };
+  }
+
+  const now = new Date();
+  const baseEndAt = extensionBase(rental.endAt, now);
+  const endAt = new Date(baseEndAt.getTime() + hours * 60 * 60 * 1000);
+
+  const priceRaw = String(formData.get("price") ?? "").trim();
+  const parsedPrice = Number(priceRaw);
+  if (!priceRaw || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
+    return { error: "Enter the price charged for the added time." };
+  }
+  const price = Math.round(parsedPrice * 100) / 100;
+
+  const expiry = rental.product.accountExpiryDate;
+  if (expiry && accountExpiryStatus(expiry, endAt) === "expired") {
+    return {
+      error: `The account expires ${formatShopDateTimeFull(expiry)}, before the new end date. Update the account expiry first.`,
+    };
+  }
+
+  const slots = Math.max(rental.product.quantity, 0);
+  if (slots <= 0) {
+    return { error: "This item has 0 slots. Set Units in Stock to the number of accounts you can rent out." };
+  }
+
+  const conflicts = await prisma.rental.count({
+    where: {
+      productId: rental.productId,
+      id: { not: rental.id },
+      status: { in: ["active", "completed"] },
+      startAt: { lt: endAt },
+      endAt: { gt: baseEndAt },
+    },
+  });
+
+  if (conflicts >= slots) {
+    return {
+      error: "Another booking holds this slot during the added time. End or move that booking first.",
+    };
+  }
+
+  await prisma.rental.update({
+    where: { id: rental.id },
+    data: {
+      endAt,
+      price: Number(rental.price) + price,
+      status: "active",
+    },
+  });
+
+  revalidateAll();
+  redirect("/rentals?ok=extended");
 }
 
 export async function endRental(formData: FormData) {

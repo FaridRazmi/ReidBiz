@@ -70,6 +70,36 @@ export function rentalPrices(product: ProductPriceFields): Record<DurationType, 
   };
 }
 
+/**
+ * Hours added on top of the booked duration. A rental that ran 1 day and now
+ * ends 2 days after it started carries 24 extra hours.
+ */
+export function extensionHours(startAt: Date, endAt: Date, type: string) {
+  if (!isDurationType(type)) return 0;
+  const booked = (endAt.getTime() - startAt.getTime()) / (60 * 60 * 1000);
+  return Math.max(0, Math.round(booked - DURATION_HOURS[type]));
+}
+
+export function formatDurationHours(hours: number) {
+  const minutes = Math.max(0, Math.round(hours * 60));
+  const days = Math.floor(minutes / 1440);
+  const restHours = Math.floor((minutes % 1440) / 60);
+  const restMinutes = minutes % 60;
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days}d`);
+  if (restHours > 0) parts.push(`${restHours}h`);
+  if (days === 0 && restMinutes > 0) parts.push(`${restMinutes}m`);
+  return parts.length > 0 ? parts.join(" ") : "0m";
+}
+
+/**
+ * Where added time starts counting: the current end date while the rental is
+ * still running, or now when it already ended and the owner is reviving it.
+ */
+export function extensionBase(endAt: Date, now: Date = new Date()) {
+  return endAt.getTime() > now.getTime() ? endAt : now;
+}
+
 export function formatRemaining(endAt: Date, now: Date = new Date()) {
   const ms = endAt.getTime() - now.getTime();
   if (ms <= 0) return "Ended";

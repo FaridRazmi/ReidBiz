@@ -9,8 +9,8 @@ rental business, but the normal buy/sell flow works for any product.
 - Inventory: products with cost and selling price, search, stock status filters.
 - Sales: record a sale and deduct stock, full sales ledger.
 - Rentals: mark a product as rentable with its own prices for 3 hours / day / week / month,
-  one slot per account, start date picker for backdating, promo price override, and account
-  expiry tracking with warnings.
+  one slot per account, start date picker for backdating, promo price override, extending a
+  rental with added time on top of its current end date, and account expiry tracking with warnings.
 - Reports: printable monthly income receipt (rentals + sales + promo discounts).
 - Admin: platform overview and merchant account management.
 

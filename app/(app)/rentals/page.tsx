@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { rm, toNumber } from "@/lib/format";
 import { formatShopDateTime, shopShortDate } from "@/lib/time";
-import { DURATION_LABELS, formatRemaining, isDurationType } from "@/lib/rental";
+import { DURATION_LABELS, extensionHours, formatDurationHours, formatRemaining, isDurationType } from "@/lib/rental";
 import { deleteRental, endRental } from "@/app/actions/rentals";
 
 export const metadata = { title: "Rentals | ReidBiz" };
@@ -21,11 +21,11 @@ const RENTAL_ERRORS: Record<string, string> = {
 export default async function RentalsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string }>;
 }) {
   const user = await getSessionUser();
   const now = new Date();
-  const { error } = await searchParams;
+  const { error, ok } = await searchParams;
   const errorMessage = error ? RENTAL_ERRORS[error] : undefined;
 
   await prisma.rental.updateMany({
@@ -50,6 +50,20 @@ export default async function RentalsPage({
     .filter((rental) => rental.status !== "cancelled")
     .reduce((sum, rental) => sum + toNumber(rental.price), 0);
 
+  const endLabel = (rental: (typeof rentals)[number]) => {
+    const extra = extensionHours(rental.startAt, rental.endAt, rental.durationType);
+    return (
+      <>
+        {formatShopDateTime(rental.endAt)}
+        {extra > 0 && (
+          <span className="sb-badge sb-badge-neutral d-block mt-1">
+            +{formatDurationHours(extra)} added
+          </span>
+        )}
+      </>
+    );
+  };
+
   return (
     <>
       <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
@@ -72,6 +86,12 @@ export default async function RentalsPage({
       {errorMessage && (
         <div className="sb-alert sb-alert-danger mb-3">
           <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {ok === "extended" && (
+        <div className="sb-alert sb-alert-info mb-3">
+          <span>Time added. The rental now runs until the new end date.</span>
         </div>
       )}
 
@@ -167,7 +187,7 @@ export default async function RentalsPage({
                       <td data-label="Start" className="text-muted small tabular">
                         {formatShopDateTime(rental.startAt)}
                       </td>
-                      <td data-label="End" className="text-muted small tabular">{formatShopDateTime(rental.endAt)}</td>
+                      <td data-label="End" className="text-muted small tabular">{endLabel(rental)}</td>
                       <td data-label="Remaining" className="col-center tabular fw-semibold text-dark">
                         {rental.startAt > now
                           ? `Starts in ${formatRemaining(rental.startAt, now)}`
@@ -185,13 +205,20 @@ export default async function RentalsPage({
                         )}
                       </td>
                       <td data-label="Action" className="col-right">
-                        <form method="POST" action={endRental} className="m-0">
-                          <input type="hidden" name="id" value={rental.id} />
-                          <button type="submit" className="sb-btn sb-btn-secondary sb-btn-sm py-1 px-2">
-                            End
-                          </button>
-                        </form>
-
+                        <div className="d-flex justify-content-end align-items-center gap-1">
+                          <Link
+                            href={`/rentals/${rental.id}/extend`}
+                            className="sb-btn sb-btn-primary sb-btn-sm py-1 px-2"
+                          >
+                            Extend
+                          </Link>
+                          <form method="POST" action={endRental} className="m-0">
+                            <input type="hidden" name="id" value={rental.id} />
+                            <button type="submit" className="sb-btn sb-btn-secondary sb-btn-sm py-1 px-2">
+                              End
+                            </button>
+                          </form>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -252,7 +279,7 @@ export default async function RentalsPage({
                       <td data-label="Start" className="text-muted small tabular">
                         {formatShopDateTime(rental.startAt)}
                       </td>
-                      <td data-label="End" className="text-muted small tabular">{formatShopDateTime(rental.endAt)}</td>
+                      <td data-label="End" className="text-muted small tabular">{endLabel(rental)}</td>
                       <td data-label="Price" className="col-right tabular fw-bold text-dark">
                         {rm(rental.price)}
                         {rental.isPromo && rental.originalPrice != null && (
@@ -265,19 +292,27 @@ export default async function RentalsPage({
                         )}
                       </td>
                       <td data-label="Action" className="col-right">
-                        <form method="POST" action={deleteRental} className="m-0">
-                          <input type="hidden" name="id" value={rental.id} />
-                          <button
-                            type="submit"
-                            className="sb-btn sb-btn-outline-danger sb-btn-sm py-1 px-2"
-                            title="Delete this rental record"
+                        <div className="d-flex justify-content-end align-items-center gap-1">
+                          <Link
+                            href={`/rentals/${rental.id}/extend`}
+                            className="sb-btn sb-btn-secondary sb-btn-sm py-1 px-2"
                           >
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <polyline points="3 6 5 6 21 6" />
-                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                            </svg>
-                          </button>
-                        </form>
+                            Extend
+                          </Link>
+                          <form method="POST" action={deleteRental} className="m-0">
+                            <input type="hidden" name="id" value={rental.id} />
+                            <button
+                              type="submit"
+                              className="sb-btn sb-btn-outline-danger sb-btn-sm py-1 px-2"
+                              title="Delete this rental record"
+                            >
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <polyline points="3 6 5 6 21 6" />
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                              </svg>
+                            </button>
+                          </form>
+                        </div>
                       </td>
                     </tr>
                   ))}
