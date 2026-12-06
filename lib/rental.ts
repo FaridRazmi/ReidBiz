@@ -130,3 +130,54 @@ export function accountExpiryStatus(
 export function daysUntil(date: Date, now: Date = new Date()) {
   return Math.ceil((date.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
 }
+
+/**
+ * Satu bulan dari tarikh tertentu, kekal hari yang sama (clamp hujung bulan
+ * pendek, contohnya 31 Mar → 30 Apr).
+ */
+export function addOneMonth(date: Date): Date {
+  const d = new Date(date.getTime());
+  const day = d.getUTCDate();
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  if (d.getUTCDate() < day) d.setUTCDate(0);
+  return d;
+}
+
+/**
+ * Tempoh langganan semasa bagi satu akaun rentable. Akaun boleh langgan pada
+ * mana-mana tarikh, jadi kitaran ikut tarikh langganan sendiri, bukan bulan
+ * kalendar. Tempoh = tarikh mula langganan sampai expiry, dengan tarikh mula
+ * dianggap expiry tolak satu bulan. Kalau tiada expiry, gunakan kitaran pertama
+ * dari createdAt. Kalau expiry sudah lepas, tempoh terakhir dipulangkan.
+ */
+export function subscriptionPeriod(
+  expiry: Date | null | undefined,
+  createdAt: Date,
+  now: Date = new Date(),
+): { start: Date; end: Date; expired: boolean } {
+  const end = expiry ?? addOneMonth(createdAt);
+  const start = addOneMonth(end);
+  return { start, end, expired: end.getTime() <= now.getTime() };
+}
+
+/**
+ * Bilangan tempoh langganan penuh sejak akaun mula di langgan. Modal lifetime
+ * = kos bulanan × bilangan tempoh ini, bukan bilangan bulan kalendar. Kiraan
+ * berjalan dari tarikh langganan terawal (createdAt, atau mula tempoh semasa
+ * mana-mana yang lebih awal) sampai sekarang, satu kitaran addOneMonth.
+ */
+export function subscriptionPeriodsElapsed(
+  expiry: Date | null | undefined,
+  createdAt: Date,
+  now: Date = new Date(),
+): number {
+  const { start, end } = subscriptionPeriod(expiry, createdAt, now);
+  const origin = start.getTime() < createdAt.getTime() ? start : createdAt;
+  let cursor = origin;
+  let periods = 0;
+  while (cursor.getTime() < now.getTime() && periods < 1200) {
+    cursor = addOneMonth(cursor);
+    periods += 1;
+  }
+  return Math.max(1, periods);
+}

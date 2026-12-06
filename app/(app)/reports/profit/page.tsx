@@ -1,8 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { rm, toNumber } from "@/lib/format";
-import { formatShopDateTimeFull } from "@/lib/time";
-import { DURATION_LABELS, isDurationType } from "@/lib/rental";
+import { formatShopDateTimeFull, shopShortDate } from "@/lib/time";
+import {
+  DURATION_LABELS,
+  isDurationType,
+  subscriptionPeriod,
+  subscriptionPeriodsElapsed,
+} from "@/lib/rental";
 import PrintButton from "@/components/PrintButton";
 
 export const metadata = { title: "Profit Report | ReidBiz" };
@@ -80,23 +85,43 @@ export default async function ProfitReportPage({
     return toNumber(sale.product?.buyingPrice) * sale.quantitySold;
   }
 
-  // Modal rental ialah kos bulanan semua akaun (produk rentable) yang dimiliki
-  // pada bulan tersebut — bukan ikut bilangan sewa. Setiap akaun = satu produk.
+  // Modal rental ikut tempoh langganan akaun, bukan bulan kalendar. Setiap
+  // akaun rentable = satu produk; tempoh = expiry tolak satu bulan sampai expiry.
   const rentableAccounts = await prisma.product.findMany({
     where: { userId: user.id, isRentable: true },
-    select: { id: true, name: true, buyingPrice: true, createdAt: true },
+    select: { id: true, name: true, buyingPrice: true, createdAt: true, accountExpiryDate: true },
     orderBy: { name: "asc" },
   });
-  const rentalModalOwnedBy = (end: Date) =>
-    rentableAccounts
-      .filter((account) => account.createdAt < end)
-      .reduce((sum, account) => sum + toNumber(account.buyingPrice), 0);
+
+  const accountPeriods = rentableAccounts.map((account) => {
+    const period = subscriptionPeriod(account.accountExpiryDate, account.createdAt, now);
+    const periodRentals = allRentals.filter(
+      (r) =>
+        r.product?.id === account.id &&
+        r.createdAt >= period.start &&
+        r.createdAt < period.end,
+    );
+    return {
+      account,
+      id: account.id,
+      name: account.name,
+      period,
+      rentals: periodRentals,
+      revenue: periodRentals.reduce((sum, r) => sum + toNumber(r.price), 0),
+      cost: toNumber(account.buyingPrice),
+    };
+  });
+
+  const periodRevenue = accountPeriods.reduce((sum, a) => sum + a.revenue, 0);
+  const periodCost = accountPeriods.reduce((sum, a) => sum + a.cost, 0);
 
   const monthSalesRevenue = monthSales.reduce((sum, s) => sum + toNumber(s.totalPrice), 0);
   const monthRentalRevenue = monthRentals.reduce((sum, r) => sum + toNumber(r.price), 0);
   const salesModal =
     monthSales.reduce((sum, s) => sum + saleCost(s), 0);
-  const monthModal = salesModal + rentalModalOwnedBy(monthEnd);
+  // Modal bulan ni hanya modal barang jualan. Modal akaun rental dikira ikut
+  // tempoh langganan setiap akaun (kad "Tempoh Langganan" di bawah).
+  const monthModal = salesModal;
   const monthRevenue = monthSalesRevenue + monthRentalRevenue;
   const monthProfit = monthRevenue - monthModal;
   const monthMargin = monthRevenue > 0 ? (monthProfit / monthRevenue) * 100 : 0;
@@ -105,14 +130,11 @@ export default async function ProfitReportPage({
   const lifeRentalRevenue = allRentals.reduce((sum, r) => sum + toNumber(r.price), 0);
   const lifeSalesModal = allSales.reduce((sum, s) => sum + saleCost(s), 0);
 
-  // Kos akaun kira setiap bulan akaun tu aktif, bukan sekali sahaja seumur hidup.
-  const monthOrdinal = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth();
-  const currentMonthOrdinal = monthOrdinal(now);
-  const activeMonths = (account: { createdAt: Date }) =>
-    Math.max(1, currentMonthOrdinal - monthOrdinal(account.createdAt) + 1);
-
+  // Kos akaun kira setiap tempoh langganan akaun aktif, bukan sekali seumur
+  // hidup dan bukan ikut bulan kalendar.
   const lifeModal = lifeSalesModal + rentableAccounts.reduce(
-    (sum, account) => sum + toNumber(account.buyingPrice) * activeMonths(account),
+    (sum, account) =>
+      sum + toNumber(account.buyingPrice) * subscriptionPeriodsElapsed(account.accountExpiryDate, account.createdAt, now),
     0,
   );
   const lifeRevenue = lifeSalesRevenue + lifeRentalRevenue;
@@ -158,26 +180,28 @@ export default async function ProfitReportPage({
 
   const transactionCount = monthRows.length;
 
-  // Untung ikut account: setiap akaun rentable = satu produk. Hasil = sewa yang
-  // guna akaun tu, modal = kos bulanan akaun tu sekali (bukan ikut bilangan sewa).
-  const accountStats = rentableAccounts.map((account) => {
-    const mine = monthRentals.filter((r) => r.product?.id === account.id);
+  // Untung ikut tempoh langganan setiap akaun: hasil = sewa dalam tempoh tu,
+  // modal = kos bulanan akaun sekali setiap tempoh (bukan ikut bilangan sewa).
+  const accountStats = accountPeriods.map(({ account, ...ap }) => {
     const life = allRentals.filter((r) => r.product?.id === account.id);
-    const monthlyRevenue = mine.reduce((sum, r) => sum + toNumber(r.price), 0);
-    const monthlyCost = account.createdAt < monthEnd ? toNumber(account.buyingPrice) : 0;
     const lifetimeRevenue = life.reduce((sum, r) => sum + toNumber(r.price), 0);
+    const lifetimePeriods = subscriptionPeriodsElapsed(account.accountExpiryDate, account.createdAt, now);
     return {
       id: account.id,
       name: account.name,
-      rentals: mine.length,
-      revenue: monthlyRevenue,
-      cost: monthlyCost,
-      profit: monthlyRevenue - monthlyCost,
+      periodStart: ap.period.start,
+      periodEnd: ap.period.end,
+      periodExpired: ap.period.expired,
+      periodLabel: `${shopShortDate(ap.period.start)} – ${shopShortDate(ap.period.end)} ${ap.period.end.getUTCFullYear()}`,
+      rentals: ap.rentals.length,
+      revenue: ap.revenue,
+      cost: ap.cost,
+      profit: ap.revenue - ap.cost,
       lifetimeRentals: life.length,
       lifetimeRevenue,
-      lifetimeMonths: activeMonths(account),
+      lifetimePeriods,
       lifetimeProfit:
-        lifetimeRevenue - toNumber(account.buyingPrice) * activeMonths(account),
+        lifetimeRevenue - toNumber(account.buyingPrice) * lifetimePeriods,
     };
   });
 
@@ -187,7 +211,8 @@ export default async function ProfitReportPage({
         <div>
           <h1 className="h3 mb-1">Profit Report</h1>
           <p className="text-muted small mb-0">
-            Untung = jualan + hasil rental − modal. Modal = harga beli barang yang dijual.
+            Untung = jualan + hasil rental − modal. Modal akaun rental dikira ikut tempoh
+            langganan setiap akaun, bukan bulan kalendar.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2">
@@ -212,6 +237,41 @@ export default async function ProfitReportPage({
         <div className="col-sm-6">
           <div className="sb-card h-100">
             <div className="sb-card-header">
+              <h2 className="sb-card-title">Tempoh Langganan Semasa</h2>
+              <span className="badge bg-light text-dark border tabular">
+                {accountStats.length} akaun
+              </span>
+            </div>
+            <div className="sb-card-body">
+              <div className="d-flex justify-content-between align-items-center mb-2">
+                <span className="text-muted small">Hasil rental (dalam tempoh)</span>
+                <span className="tabular fw-semibold text-dark">{rm(periodRevenue)}</span>
+              </div>
+              <div className="d-flex justify-content-between align-items-center mb-2">
+                <span className="text-muted small">Kos akaun (1 tempoh tiap akaun)</span>
+                <span className="tabular text-muted">−{rm(periodCost)}</span>
+              </div>
+              <div className="d-flex justify-content-between align-items-center border-top pt-2">
+                <span className="fw-semibold text-dark">Untung</span>
+                <span
+                  className={`tabular fw-bold fs-4 ${
+                    periodRevenue - periodCost >= 0 ? "text-success" : "text-danger"
+                  }`}
+                >
+                  {rm(periodRevenue - periodCost)}
+                </span>
+              </div>
+              <div className="text-muted small mt-1">
+                Kira ikut kitaran langganan setiap akaun (expiry tolak 1 bulan sampai
+                expiry), bukan bulan kalendar.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-sm-6">
+          <div className="sb-card h-100">
+            <div className="sb-card-header">
               <h2 className="sb-card-title">Monthly — {monthLabel}</h2>
               <span className="badge bg-light text-dark border tabular">
                 {transactionCount} transaksi
@@ -231,8 +291,8 @@ export default async function ProfitReportPage({
                 <span className="tabular text-muted">−{rm(monthModal)}</span>
               </div>
               <div className="text-muted small mb-2">
-                Modal rental bulan ni: kos {rentableAccounts.filter((a) => a.createdAt < monthEnd).length} akaun
-                ({rm(rentalModalOwnedBy(monthEnd))}), bukan ikut bilangan sewa.
+                Modal jualan sahaja. Modal akaun rental dikira ikut tempoh langganan
+                setiap akaun (kad Tempoh Langganan di bawah), bukan bulan kalendar.
               </div>
               <div className="d-flex justify-content-between align-items-center border-top pt-2">
                 <span className="fw-semibold text-dark">Untung</span>
@@ -282,7 +342,8 @@ export default async function ProfitReportPage({
                 Margin: {lifeMargin.toFixed(1)}% daripada hasil
               </div>
               <div className="text-muted small mt-2">
-                Modal akaun dikira setiap bulan akaun aktif, bukan sekali sahaja.
+                Modal akaun dikira setiap tempoh langganan akaun aktif, bukan ikut
+                bulan kalendar.
               </div>
             </div>
           </div>
@@ -291,9 +352,10 @@ export default async function ProfitReportPage({
 
       <div className="mb-4">
         <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
-          <h2 className="h5 mb-0">Profit ikut account — {monthLabel}</h2>
+          <h2 className="h5 mb-0">Untung ikut tempoh langganan</h2>
           <span className="text-muted small">
-            Setiap akaun kira modal sendiri, tak campur dengan akaun lain
+            Tempoh = tarikh mula langganan sampai expiry setiap akaun (expiry tolak 1
+            bulan), bukan bulan kalendar
           </span>
         </div>
 
@@ -310,11 +372,20 @@ export default async function ProfitReportPage({
                   </div>
                   <div className="sb-card-body">
                     <div className="d-flex justify-content-between align-items-center mb-2">
+                      <span className="text-muted small">Tempoh langganan</span>
+                      <span className="tabular fw-semibold text-dark">
+                        {account.periodLabel}
+                        {account.periodExpired && (
+                          <span className="sb-badge sb-badge-neutral ms-1">Tamat</span>
+                        )}
+                      </span>
+                    </div>
+                    <div className="d-flex justify-content-between align-items-center mb-2">
                       <span className="text-muted small">Hasil rental</span>
                       <span className="tabular fw-semibold text-dark">{rm(account.revenue)}</span>
                     </div>
                     <div className="d-flex justify-content-between align-items-center mb-2">
-                      <span className="text-muted small">Kos akaun</span>
+                      <span className="text-muted small">Kos akaun (1 tempoh)</span>
                       <span className="tabular text-muted">−{rm(account.cost)}</span>
                     </div>
                     <div className="d-flex justify-content-between align-items-center border-top pt-2">
@@ -328,7 +399,7 @@ export default async function ProfitReportPage({
                       </span>
                     </div>
                     <div className="text-muted small mt-1">
-                      Lifetime: {account.lifetimeMonths} bulan · {account.lifetimeRentals} sewa ·
+                      Lifetime: {account.lifetimePeriods} tempoh · {account.lifetimeRentals} sewa ·
                       hasil {rm(account.lifetimeRevenue)} · untung {rm(account.lifetimeProfit)}
                     </div>
                   </div>
