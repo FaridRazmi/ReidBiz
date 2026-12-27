@@ -74,3 +74,24 @@ model Sale {
   totalPrice   Decimal  @db.Decimal(10, 2)
   createdAt    DateTime @default(now())
 }
+
+model Receipt {
+  id            Int       @id @default(autoincrement())
+  token         String    @unique
+  customerName  String    @default("")
+  customerPhone String    @default("")
+  chatId        String    @default("")
+  amount        String    @default("")
+  message       String    @default("")
+  imageData     Bytes?
+  imageMime     String    @default("image/jpeg")
+  status        String    @default("pending")
+  note          String    @default("")
+  reviewedAt    DateTime?
+  notifiedAt    DateTime?
+  claimToken    String?
+  claimUntil    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([status])
+}

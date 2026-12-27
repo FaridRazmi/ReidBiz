@@ -7,13 +7,15 @@ export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   // Public storefront: customers must reach it even when the ledger gate is on.
   if (pathname === "/" || pathname === "/sewa" || pathname === "/slot") return NextResponse.next();
+  // Receipt links carry their own per-receipt token; bot APIs check their own secret.
+  if (pathname.startsWith("/resit/") || pathname.startsWith("/api/")) return NextResponse.next();
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (await verifySessionToken(token)) return NextResponse.next();
   if (pathname === "/login") return NextResponse.next();
 
   const url = request.nextUrl.clone();
   url.pathname = "/login";
-  url.search = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
+  url.search = `?next=${encodeURIComponent(pathname + search)}`;
   return NextResponse.redirect(url);
 }
 
