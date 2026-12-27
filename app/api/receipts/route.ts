@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { botAuthorized, digitsOnly, jsonResponse, newReceiptToken } from "@/lib/receipts";
+import { botAuthorized, digitsOnly, ensureReceiptTable, jsonResponse, newReceiptToken } from "@/lib/receipts";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +40,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    await ensureReceiptTable();
     const receipt = await prisma.receipt.create({
       data: {
         token: newReceiptToken(),

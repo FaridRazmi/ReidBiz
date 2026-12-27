@@ -1,6 +1,42 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { prisma } from "@/lib/prisma";
 
 export const RECEIPT_TOKEN_RE = /^[a-f0-9]{32}$/;
+
+const CREATE_RECEIPT_TABLE = `create table if not exists "Receipt" (
+  "id" serial primary key,
+  "token" text not null unique,
+  "customerName" text not null default '',
+  "customerPhone" text not null default '',
+  "chatId" text not null default '',
+  "amount" text not null default '',
+  "message" text not null default '',
+  "imageData" bytea,
+  "imageMime" text not null default 'image/jpeg',
+  "status" text not null default 'pending',
+  "note" text not null default '',
+  "reviewedAt" timestamptz,
+  "notifiedAt" timestamptz,
+  "claimToken" text,
+  "claimUntil" timestamptz,
+  "createdAt" timestamptz not null default now()
+)`;
+
+let tableChecked = false;
+
+/**
+ * Idempotent schema bootstrap: the project ships no Prisma migration runner in
+ * production, so the first request that needs the table creates it. Mirrors
+ * prisma/supabase_receipts.sql.
+ */
+export async function ensureReceiptTable(): Promise<void> {
+  if (tableChecked) return;
+  await prisma.$executeRawUnsafe(CREATE_RECEIPT_TABLE);
+  await prisma.$executeRawUnsafe(
+    `create index if not exists "Receipt_status_idx" on "Receipt" ("status")`,
+  );
+  tableChecked = true;
+}
 
 export function newReceiptToken(): string {
   return randomBytes(16).toString("hex");

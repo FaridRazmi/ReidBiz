@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { RECEIPT_TOKEN_RE } from "@/lib/receipts";
+import { RECEIPT_TOKEN_RE, ensureReceiptTable } from "@/lib/receipts";
 
 export type ReceiptActionState = { error?: string };
 
@@ -18,6 +18,7 @@ export async function decideReceipt(
   if (decision !== "approved" && decision !== "rejected") return { error: "Keputusan tidak sah." };
 
   try {
+    await ensureReceiptTable();
     const receipt = await prisma.receipt.findUnique({
       where: { token },
       select: { id: true, status: true },

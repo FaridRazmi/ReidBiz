@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { botAuthorized, jsonResponse, newReceiptToken } from "@/lib/receipts";
+import { botAuthorized, ensureReceiptTable, jsonResponse, newReceiptToken } from "@/lib/receipts";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,7 @@ export async function GET(request: Request) {
   const stale = { OR: [{ claimUntil: null }, { claimUntil: { lt: now } }] };
 
   try {
+    await ensureReceiptTable();
     const candidates = await prisma.receipt.findMany({
       where: {
         status: { in: ["approved", "rejected"] },

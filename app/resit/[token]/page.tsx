@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Receipt } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatShopDateTimeFull } from "@/lib/time";
-import { RECEIPT_TOKEN_RE } from "@/lib/receipts";
+import { RECEIPT_TOKEN_RE, ensureReceiptTable } from "@/lib/receipts";
 import ReceiptDecisionForm from "@/components/ReceiptDecisionForm";
 
 export const metadata = { title: "Semakan resit | ReidBiz" };
@@ -34,6 +34,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
 
   let receipt: Receipt | null = null;
   try {
+    await ensureReceiptTable();
     receipt = await prisma.receipt.findUnique({ where: { token } });
   } catch {
     return (
