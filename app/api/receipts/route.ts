@@ -1,3 +1,5 @@
+import { activeRental, matchReceipt } from "@/lib/receipt-plan";
+import { priceForProduct } from "@/lib/rental";
 import { prisma } from "@/lib/prisma";
 import { botAuthorized, digitsOnly, ensureReceiptTable, jsonResponse, newReceiptToken } from "@/lib/receipts";
 
@@ -22,6 +24,28 @@ export async function POST(request: Request) {
   const customerPhone = digitsOnly(body.customerPhone);
   if (!customerPhone) return jsonResponse({ error: "customerPhone required" }, 400);
 
+  if (body.action === "quote") {
+    const renewal = body.extend === true;
+    const rental = renewal ? await activeRental(customerPhone) : null;
+    if (renewal && !rental) return jsonResponse({ reason: "manual" });
+    let sen = Number(body.sen);
+    if (body.month === true) {
+      if (rental) sen = Math.round(priceForProduct(rental.product, "month") * 100);
+      else {
+        const rows = await prisma.product.findMany({where:{user:{username:"owner"},isRentable:true,quantity:{gt:0}},orderBy:{rentalPriceMonth:"asc"}});
+        for (const p of rows) {
+          const price = Math.round(priceForProduct(p,"month")*100);
+          if (price >= 7500 && (await matchReceipt({quotedSen:price,amount:""})).product) return jsonResponse({sen:price});
+        }
+        return jsonResponse({ reason: "full" });
+      }
+      if (sen < 7500) return jsonResponse({ reason: "manual" });
+    }
+    if (!Number.isInteger(sen) || sen <= 0) return jsonResponse({ reason: "plan" });
+    const match = await matchReceipt({quotedSen:sen,amount:"",customerPhone,rentalId:rental?.id});
+    return jsonResponse(match.product ? {sen,rentalId:rental?.id} : { reason: renewal ? "manual" : "full" });
+  }
+  if (body.rentalId != null && (!Number.isSafeInteger(body.rentalId) || Number(body.rentalId) <= 0)) return jsonResponse({error:"invalid rental"},400);
   let imageData: Uint8Array<ArrayBuffer> | null = null;
   let imageMime = "image/jpeg";
   const rawImage = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
@@ -44,6 +68,7 @@ export async function POST(request: Request) {
     const receipt = await prisma.receipt.create({
       data: {
         token: newReceiptToken(),
+        rentalId: typeof body.rentalId === "number" ? body.rentalId : null,
         customerName: clean(body.customerName, 120),
         customerPhone,
         chatId: clean(body.chatId, 120),

@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 
     const claimed = [];
     for (const candidate of candidates) {
-      if (candidate.rentalId) {
+      if (candidate.rentalId && candidate.accountPassword) {
         const active = await prisma.rental.findFirst({
           where: { id: candidate.rentalId, productId: candidate.accountId ?? -1, status: "active",
             endAt: { gt: new Date() }, product: { accountPassword: candidate.accountPassword, accountEmail: candidate.accountEmail } },

@@ -62,17 +62,7 @@ export async function GET() {
     }));
     const free = slots.filter((slot) => slot.available).length;
 
-    const lines = [
-      `Status slot (${stamp(now)})`,
-      `Kosong: ${free} / ${slots.length}`,
-      ...slots.map(
-        (slot, index) =>
-          `Akaun ${index + 1}: ${slot.available ? "Kosong" : "Disewa"}${
-            slot.month > 0 ? ` (RM${slot.month}/bulan)` : ""
-          }`,
-      ),
-    ];
-    return plain(lines.join("\n"));
+    return plain(free ? "Ada slot kosong." : "Slot penuh sekarang.");
   } catch {
     return plain("Status slot tidak dapat disemak sekarang.");
   }

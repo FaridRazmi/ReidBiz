@@ -98,7 +98,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
             <dt>Nombor</dt>
             <dd>{receipt.customerPhone ? `+${receipt.customerPhone}` : "Tidak diketahui"}</dd>
             <dt>Pelan pelanggan</dt>
-            <dd>{plan ? `${labels[plan]} · RM${(receipt.quotedSen / 100).toFixed(2)}` : "Belum disahkan"}</dd>
+            <dd>{receipt.rentalId && !receipt.accountPassword ? "Sambung · " : ""}{plan ? `${labels[plan]} · RM${(receipt.quotedSen / 100).toFixed(2)}` : "Belum disahkan"}</dd>
             <dt>Jumlah dalam mesej</dt>
             <dd>{receipt.amount || "Tidak dikesan"}</dd>
             <dt>Diterima</dt>
@@ -116,7 +116,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
             <div className="rc-result rc-result-approved">
               <p className="rc-result-title">Resit diluluskan</p>
               <p className="rc-result-copy">
-                {receipt.accountName
+                {receipt.rentalId && !receipt.accountPassword ? receipt.accountNote : receipt.accountName
                   ? `Butiran akaun ${receipt.accountName} dihantar automatik ke WhatsApp pelanggan.`
                   : "Pelanggan akan dimaklumkan melalui WhatsApp. Hantar butiran akaun di chat pelanggan."}
               </p>

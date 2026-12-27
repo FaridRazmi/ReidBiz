@@ -28,7 +28,7 @@ export async function decideReceipt(
     await ensureReceiptTable();
     const receipt = await prisma.receipt.findUnique({
       where: { token },
-      select: { id: true, status: true, customerName: true, customerPhone: true, amount: true, quotedSen: true },
+      select: { id: true, status: true, rentalId: true, customerName: true, customerPhone: true, amount: true, quotedSen: true },
     });
     if (!receipt) return { error: "Resit tidak dijumpai." };
     if (receipt.status !== "pending") return { error: "Resit ini sudah disemak." };
@@ -53,6 +53,20 @@ export async function decideReceipt(
     const saved = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${product.id} FOR UPDATE`;
       const current = await tx.product.findUnique({ where: { id: product.id } });
+      if (match.rental) {
+        const old = match.rental;
+        if (!current?.isRentable || current.quantity < 1 || current.userId !== old.userId ||
+            current.accountEmail !== product.accountEmail || current.accountPassword !== product.accountPassword ||
+            accountExpiryStatus(current.accountExpiryDate, endAt) === "expired" || priceForProduct(current, durationType) !== tierPrice ||
+            await tx.rental.count({where:{productId:product.id,id:{not:old.id},status:"active",startAt:{lt:endAt},endAt:{gt:new Date()}}})) return 0;
+        const changed = await tx.rental.updateMany({where:{id:old.id,customerPhone:receipt.customerPhone,productId:product.id,
+          status:"active",endAt:{equals:old.endAt,gt:new Date()}},data:{endAt,price:{increment:price}}});
+        if (!changed.count) return 0;
+        const claim = await tx.receipt.updateMany({where:{id:receipt.id,status:"pending",rentalId:old.id},
+          data:{...base,accountId:product.id,accountNote:`Sambungan hingga ${endAt.toLocaleString("en-GB",{timeZone:"Asia/Kuala_Lumpur",dateStyle:"short",timeStyle:"short"})} MYT`}});
+        if (claim.count !== 1) throw new Error("Already reviewed");
+        return 1;
+      }
       if (!current?.isRentable || current.quantity < 1 || current.userId !== product.userId ||
           accountExpiryStatus(current.accountExpiryDate, endAt) === "expired" ||
           priceForProduct(current, durationType) !== tierPrice || current.accountEmail !== email ||
@@ -89,6 +103,7 @@ export async function decideReceipt(
       return result.count;
     });
 
+    if (saved !== 1 && match.rental) return {error:"Sewaan berubah atau sudah tamat. Semak semula."};
     if (saved !== 1) return { error: "Akaun belum tersedia. Semak sewaan dan tukar password lama di Produk." };
 
     revalidatePath(`/resit/${token}`);
