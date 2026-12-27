@@ -1,3 +1,4 @@
+import { issuedAccounts } from "@/lib/rotation";
 import { prisma } from "@/lib/prisma";
 import { rm, toNumber } from "@/lib/format";
 import PaymentQr from "@/components/PaymentQr";
@@ -40,6 +41,7 @@ async function loadAvailability() {
     });
     if (!owner) return { ok: true as const, slots: [] as Slot[], tiers: [] as Tier[] };
 
+    const issued = await issuedAccounts();
     const now = new Date();
     const [products, activeRentals] = await Promise.all([
       prisma.product.findMany({
@@ -69,7 +71,7 @@ async function loadAvailability() {
       const month = product.rentalPriceMonth ? toNumber(product.rentalPriceMonth) : null;
       return {
         id: product.id,
-        available: product.quantity > 0 && !(activeByProduct.get(product.id) ?? 0),
+        available: !issued.has(product.id) && product.quantity > 0 && !(activeByProduct.get(product.id) ?? 0),
         month: month && month > 0 ? month : null,
       };
     });

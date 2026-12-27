@@ -32,6 +32,8 @@ export async function GET(request: Request) {
         chatId: true,
         customerName: true,
         note: true,
+        rentalId: true,
+        accountId: true,
         accountName: true,
         accountEmail: true,
         accountPassword: true,
@@ -41,6 +43,16 @@ export async function GET(request: Request) {
 
     const claimed = [];
     for (const candidate of candidates) {
+      if (candidate.rentalId) {
+        const active = await prisma.rental.findFirst({
+          where: { id: candidate.rentalId, productId: candidate.accountId ?? -1, status: "active",
+            endAt: { gt: new Date() }, product: { accountPassword: candidate.accountPassword, accountEmail: candidate.accountEmail } },
+          select: { id: true },
+        });
+        if (!active) {
+          candidate.accountPassword = candidate.accountEmail = candidate.accountNote = "";
+        }
+      }
       const claimToken = newReceiptToken();
       const result = await prisma.receipt.updateMany({
         where: { id: candidate.id, notifiedAt: null, ...stale },

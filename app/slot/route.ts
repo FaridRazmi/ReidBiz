@@ -1,3 +1,4 @@
+import { issuedAccounts } from "@/lib/rotation";
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/format";
 
@@ -36,6 +37,7 @@ export async function GET() {
     });
     if (!owner) return plain("Status slot: tiada slot disenaraikan sekarang.");
 
+    const issued = await issuedAccounts();
     const now = new Date();
     const [products, activeRentals] = await Promise.all([
       prisma.product.findMany({
@@ -55,7 +57,7 @@ export async function GET() {
     );
 
     const slots = products.map((product) => ({
-      available: product.quantity > 0 && !(activeByProduct.get(product.id) ?? 0),
+      available: !issued.has(product.id) && product.quantity > 0 && !(activeByProduct.get(product.id) ?? 0),
       month: product.rentalPriceMonth ? toNumber(product.rentalPriceMonth) : 0,
     }));
     const free = slots.filter((slot) => slot.available).length;

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { issuedAccounts } from "@/lib/rotation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import {
@@ -102,7 +103,10 @@ export async function createRental(
   const promoNote = String(formData.get("promo_note") ?? "").trim();
   const isPromo = price < tierPrice;
 
-  await prisma.rental.create({
+  const created = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${product.id} FOR UPDATE`;
+    if ((await issuedAccounts(tx)).has(product.id)) return false;
+    await tx.rental.create({
     data: {
       userId: user.id,
       productId: product.id,
@@ -117,8 +121,10 @@ export async function createRental(
       promoNote,
       status: "active",
     },
+    });
+    return true;
   });
-
+  if (!created) return { error: "Password telah digunakan. Semak sewaan dan tukar password di Produk." };
   revalidateAll();
   redirect("/rentals");
 }
@@ -139,6 +145,9 @@ export async function extendRental(
     return { error: "A cancelled rental cannot be extended." };
   }
 
+  if (rental.endAt <= new Date() && await prisma.receipt.count({ where: { rentalId: id, status: "approved" } })) {
+    return { error: "Sewa sudah tamat. Tukar password sebelum sewaan baru." };
+  }
   const mode = String(formData.get("extend_type") ?? "");
   let hours = 0;
   if (mode === "custom") {

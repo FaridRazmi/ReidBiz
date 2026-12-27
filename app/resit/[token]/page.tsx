@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Receipt } from "@prisma/client";
+import { issuedAccounts } from "@/lib/rotation";
 import { prisma } from "@/lib/prisma";
 import { formatShopDateTimeFull } from "@/lib/time";
 import { RECEIPT_TOKEN_RE, ensureReceiptTable } from "@/lib/receipts";
@@ -62,7 +63,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
         select: { id: true },
       });
       if (owner) {
-        const now = new Date();
+        const issued = await issuedAccounts();
+    const now = new Date();
         const [products, activeGroups] = await Promise.all([
           prisma.product.findMany({
             where: { userId: owner.id, isRentable: true },
@@ -85,7 +87,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
         accounts = products.map((product) => ({
           id: product.id,
           name: product.name,
-          available: product.quantity > 0 && !(busy.get(product.id) ?? 0),
+          available: !issued.has(product.id) && product.quantity > 0 && !(busy.get(product.id) ?? 0),
           ready: Boolean(product.accountEmail.trim() && product.accountPassword.trim()),
         }));
       }

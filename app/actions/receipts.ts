@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { issuedAccounts } from "@/lib/rotation";
 import { prisma } from "@/lib/prisma";
 import { RECEIPT_TOKEN_RE, ensureReceiptTable } from "@/lib/receipts";
 import {
@@ -57,7 +58,7 @@ export async function decideReceipt(
     }
 
     const product = await prisma.product.findFirst({
-      where: { id: accountId, isRentable: true },
+      where: { id: accountId, isRentable: true, user: { username: "owner" } },
     });
     if (!product) return { error: "Akaun tidak dijumpai." };
 
@@ -84,6 +85,11 @@ export async function decideReceipt(
     const price = tierPrice > 0 ? tierPrice : parseAmount(receipt.amount);
 
     const saved = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${product.id} FOR UPDATE`;
+      const current = await tx.product.findUnique({ where: { id: product.id } });
+      if (!current?.isRentable || current.quantity < 1 || current.accountEmail !== email ||
+          current.accountPassword !== password || (await issuedAccounts(tx)).has(product.id) ||
+          await tx.rental.count({ where: { productId: product.id, status: "active", endAt: { gt: now } } })) return 0;
       const rental = await tx.rental.create({
         data: {
           userId: product.userId,
@@ -111,10 +117,11 @@ export async function decideReceipt(
           rentalId: rental.id,
         },
       });
+      if (result.count !== 1) throw new Error("Receipt already reviewed");
       return result.count;
     });
 
-    if (saved !== 1) return { error: "Resit ini sudah disemak." };
+    if (saved !== 1) return { error: "Akaun belum tersedia. Semak sewaan dan tukar password lama di Produk." };
 
     revalidatePath(`/resit/${token}`);
     revalidatePath("/rentals");
