@@ -778,7 +778,7 @@ export async function handleReceiptAction(body: ActionBody): Promise<ActionResul
     return { status: 400, body: { ok: false, reason: "chat", message: csText("manual", lang) } };
   }
   const test = body.test === true;
-  if (!test && (action === "quote" || action === "reserve") && process.env.CS_SALES_OPEN !== "true") {
+  if (!test && (action === "quote" || action === "reserve") && process.env.CS_SALES_OPEN === "false") {
     return { status: 200, body: { ok: false, reason: "closed", message: csText("closed", lang) } };
   }
   if (body.rentalId != null && (!Number.isSafeInteger(Number(body.rentalId)) || Number(body.rentalId) <= 0)) {

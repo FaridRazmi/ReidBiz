@@ -17,7 +17,7 @@ function plain(body: string, status = 200) {
 
 export async function GET(request: Request) {
   try {
-    if (process.env.CS_SALES_OPEN !== "true") {
+    if (process.env.CS_SALES_OPEN === "false") {
       return plain("Tempahan online ditutup buat masa ini.");
     }
     await ensureCsTables();
