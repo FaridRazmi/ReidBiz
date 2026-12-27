@@ -5,13 +5,12 @@ export async function middleware(request: NextRequest) {
   if (!authEnabled()) return NextResponse.next();
 
   const { pathname, search } = request.nextUrl;
-  // Public storefront: customers must reach it even when the ledger gate is on.
-  if (pathname === "/" || pathname === "/sewa" || pathname === "/slot") return NextResponse.next();
-  // Receipt links carry their own per-receipt token; bot APIs check their own secret.
-  if (pathname.startsWith("/resit/") || pathname.startsWith("/api/")) return NextResponse.next();
+  if (pathname === "/" || pathname === "/sewa" || pathname === "/slot" || pathname === "/login") return NextResponse.next();
+  // Bot endpoints authenticate with x-bot-secret inside each handler.
+  if (pathname.startsWith("/api/bot/") || pathname === "/api/receipts" || pathname.startsWith("/api/cs/")) return NextResponse.next();
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (await verifySessionToken(token)) return NextResponse.next();
-  if (pathname === "/login") return NextResponse.next();
+  if (pathname.startsWith("/api/")) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const url = request.nextUrl.clone();
   url.pathname = "/login";

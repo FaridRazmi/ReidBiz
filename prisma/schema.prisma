@@ -1,5 +1,7 @@
 generator client {
   provider      = "prisma-client-js"
+  engineType    = "client"
+  previewFeatures = ["queryCompiler", "driverAdapters"]
   binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 

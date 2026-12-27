@@ -1,9 +1,12 @@
+import { isAuthenticated } from "@/lib/auth";
+import { authEnabled } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { RECEIPT_TOKEN_RE, sameSecret } from "@/lib/receipts";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!authEnabled() || !(await isAuthenticated())) return new Response("Unauthorized", { status: 401 });
   const { id } = await params;
   const receiptId = Number(id);
   if (!Number.isInteger(receiptId) || receiptId <= 0) return new Response("Not found", { status: 404 });
@@ -22,7 +25,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return new Response(new Uint8Array(receipt.imageData), {
       headers: {
         "content-type": receipt.imageMime || "image/jpeg",
-        "cache-control": "private, max-age=3600",
+        "cache-control": "private, no-store",
       },
     });
   } catch {

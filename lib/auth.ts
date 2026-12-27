@@ -19,6 +19,11 @@ export type SessionUser = {
   isSuperuser: boolean;
 };
 
+export async function requireOwner(): Promise<SessionUser> {
+  if (!authEnabled() || !(await isAuthenticated())) throw new Error("Unauthorized");
+  return getSessionUser();
+}
+
 export async function isAuthenticated(): Promise<boolean> {
   if (!authEnabled()) return true;
   const store = await cookies();

@@ -50,6 +50,17 @@ export function Sidebar({ username }: { username: string }) {
       <div className="sb-sidebar-nav">
         <span className="sb-nav-section-label">Operations</span>
         {link(
+          "/resit",
+          pathname === "/resit",
+          icon(
+            <>
+              <path d="M9 11l3 3 8-8" />
+              <path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" />
+            </>,
+          ),
+          "Tindakan",
+        )}
+        {link(
           "/dashboard",
           pathname === "/dashboard",
           icon(
@@ -171,16 +182,14 @@ export function MobileNav() {
   return (
     <nav className="sb-mobile-bottom-bar" aria-label="Mobile Navigation">
       <Link
-        href="/dashboard"
-        className={`sb-mobile-tab ${pathname === "/dashboard" ? "active" : ""}`}
+        href="/resit"
+        className={`sb-mobile-tab ${pathname === "/resit" ? "active" : ""}`}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <rect x="3" y="3" width="7" height="9" />
-          <rect x="14" y="3" width="7" height="5" />
-          <rect x="14" y="12" width="7" height="9" />
-          <rect x="3" y="16" width="7" height="5" />
+          <path d="M9 11l3 3 8-8" />
+          <path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" />
         </svg>
-        <span>Overview</span>
+        <span>Tindakan</span>
       </Link>
       <Link
         href="/products"

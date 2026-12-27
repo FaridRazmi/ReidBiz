@@ -1748,3 +1748,353 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
         margin-bottom: 8px;
     }
 }
+
+/* Customer-service worklist. Starts on the action queue, not a dashboard. */
+.csq-page {
+    max-width: 860px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.csq-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 16px;
+}
+
+.csq-title {
+    margin: 0;
+    font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+    color: var(--sb-text-primary);
+    letter-spacing: -0.015em;
+}
+
+.csq-meta {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--sb-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.csq-lede {
+    margin: -12px 0 0;
+    max-width: 62ch;
+    font-size: 0.9rem;
+    color: var(--sb-text-secondary);
+}
+
+.csq-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.csq-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.csq-section-title {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--sb-text-primary);
+}
+
+.csq-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0 7px;
+    border-radius: var(--sb-radius-pill);
+    background: var(--sb-surface-muted);
+    border: 1px solid var(--sb-border-strong);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--sb-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.csq-section-note {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--sb-text-muted);
+}
+
+.csq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.csq-card {
+    background: var(--sb-surface);
+    border: 1px solid var(--sb-border-strong);
+    border-radius: var(--sb-radius-md);
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 20px;
+    align-items: start;
+}
+
+.csq-card-main {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.csq-card-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.csq-name {
+    margin: 0;
+    font-size: 0.975rem;
+    color: var(--sb-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.csq-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border: 1px solid var(--sb-border-strong);
+    border-radius: var(--sb-radius-sm);
+    background: var(--sb-surface-muted);
+    color: var(--sb-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.csq-badge-warn {
+    background: var(--sb-accent-amber-bg);
+    border-color: var(--sb-accent-amber-border);
+    color: var(--sb-accent-amber-text);
+}
+
+.csq-badge-test {
+    background: var(--sb-text-primary);
+    border-color: var(--sb-text-primary);
+    color: var(--sb-text-inverse);
+}
+
+.csq-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.csq-facts > div {
+    display: flex;
+    gap: 5px;
+    min-width: 0;
+}
+
+.csq-facts dt {
+    color: var(--sb-text-muted);
+}
+
+.csq-facts dd {
+    margin: 0;
+    color: var(--sb-text-primary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.csq-error {
+    margin: 0;
+    color: var(--sb-accent-red-text);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+.csq-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    min-width: 132px;
+}
+
+.csq-actions .sb-btn {
+    min-height: 44px;
+    white-space: normal;
+    text-align: center;
+}
+
+.csq-wa {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--sb-text-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    padding: 0 6px;
+}
+
+.csq-empty {
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px dashed var(--sb-border-strong);
+    border-radius: var(--sb-radius-md);
+    color: var(--sb-text-muted);
+    font-size: 0.875rem;
+    background: var(--sb-surface);
+}
+
+.csq-inline {
+    display: inline;
+}
+
+.csq-inline button {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--sb-primary);
+    border-radius: var(--sb-radius-md);
+    background: var(--sb-primary);
+    color: var(--sb-text-inverse);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.csq-page :where(a, button, input, textarea, select):focus-visible {
+    outline: 2px solid var(--sb-border-focus);
+    outline-offset: 2px;
+}
+
+.csq-test {
+    border-top: 1px solid var(--sb-border);
+    padding-top: 20px;
+}
+
+@media (max-width: 620px) {
+    .csq-card {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .csq-actions {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .csq-actions .sb-btn,
+    .csq-actions .csq-inline,
+    .csq-actions .csq-inline button {
+        flex: 1 1 128px;
+    }
+}
+
+.rc-form-title {
+    margin: 0 0 6px;
+    font-size: 0.975rem;
+    font-weight: 700;
+    color: var(--sb-text-primary);
+}
+
+.rc-hint-first {
+    margin: 0 0 12px;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+}
+
+.rc-field {
+    margin-bottom: 12px;
+}
+
+.rc-field-label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--sb-text-primary);
+}
+
+.rc-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid var(--sb-border-strong);
+    border-radius: var(--sb-radius-sm);
+    background: var(--sb-surface);
+    color: var(--sb-text-primary);
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.35;
+}
+
+.rc-input::placeholder {
+    color: var(--sb-text-muted);
+    opacity: 1;
+}
+
+.rc-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--sb-text-secondary);
+    cursor: pointer;
+}
+
+.rc-check input {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    margin: 1px 0 0;
+    accent-color: var(--sb-primary);
+}
+
+.rc-single-btn {
+    flex: 0 1 100%;
+    margin-top: 6px;
+}
+
+.rc-page :where(a, button, input, textarea, select):focus-visible {
+    outline: 2px solid var(--sb-border-focus);
+    outline-offset: 2px;
+}
+
+.rc-test-note {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: var(--sb-radius-md);
+    background: var(--sb-surface-muted);
+    border: 1px solid var(--sb-border-strong);
+    color: var(--sb-text-primary);
+    font-size: 0.8125rem;
+}
+
+@media (max-width: 420px) {
+    .rc-actions {
+        flex-direction: column;
+    }
+
+    .rc-btn {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+}

@@ -1,23 +1,9 @@
 import { issuedAccounts } from "@/lib/rotation";
 import { prisma } from "@/lib/prisma";
-import { toNumber } from "@/lib/format";
+import { ensureCsTables, heldProductIds, planFor, CS_MONTH_MIN_SEN } from "@/lib/cs";
+import { accountExpiryStatus, priceForProduct, rentalEndAt } from "@/lib/rental";
 
 export const dynamic = "force-dynamic";
-
-function stamp(date: Date) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: process.env.SHOP_TIMEZONE || "Asia/Kuala_Lumpur",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(date);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  const hour = get("hour") === "24" ? "00" : get("hour");
-  return `${get("day")}/${get("month")}/${get("year")} ${hour}:${get("minute")} MYT`;
-}
 
 function plain(body: string, status = 200) {
   return new Response(body + "\n", {
@@ -29,21 +15,45 @@ function plain(body: string, status = 200) {
   });
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    if (process.env.CS_SALES_OPEN !== "true") {
+      return plain("Tempahan online ditutup buat masa ini.");
+    }
+    await ensureCsTables();
+    const rawSen = Number(new URL(request.url).searchParams.get("sen") ?? "");
+    const requestedSen = Number.isInteger(rawSen) && rawSen > 0 ? rawSen : null;
+    const durationType = requestedSen ? planFor(requestedSen) : null;
+    if (requestedSen && !durationType) return plain("Pelan tidak sah.");
+
     const owner = await prisma.user.findUnique({
       where: { username: "owner" },
       select: { id: true },
     });
     if (!owner) return plain("Status slot: tiada slot disenaraikan sekarang.");
 
-    const issued = await issuedAccounts();
     const now = new Date();
-    const [products, activeRentals] = await Promise.all([
+    const endAt = durationType ? rentalEndAt(now, durationType) : now;
+    const [issued, held, products, activeRentals] = await Promise.all([
+      issuedAccounts(),
+      heldProductIds(prisma, now),
       prisma.product.findMany({
-        where: { userId: owner.id, isRentable: true },
+        where: {
+          userId: owner.id,
+          isRentable: true,
+          quantity: { gt: 0 },
+        },
         orderBy: { id: "asc" },
-        select: { id: true, quantity: true, rentalPriceMonth: true },
+        select: {
+          id: true,
+          accountEmail: true,
+          accountPassword: true,
+          accountExpiryDate: true,
+          rentalPrice3h: true,
+          rentalPriceDay: true,
+          rentalPriceWeek: true,
+          rentalPriceMonth: true,
+        },
       }),
       prisma.rental.groupBy({
         by: ["productId"],
@@ -56,11 +66,17 @@ export async function GET() {
       activeRentals.map((group) => [group.productId, group._count._all]),
     );
 
-    const slots = products.map((product) => ({
-      available: !issued.has(product.id) && product.quantity > 0 && !(activeByProduct.get(product.id) ?? 0),
-      month: product.rentalPriceMonth ? toNumber(product.rentalPriceMonth) : 0,
-    }));
-    const free = slots.filter((slot) => slot.available).length;
+    const free = products.filter((product) => {
+      if (issued.has(product.id) || held.has(product.id)) return false;
+      if ((activeByProduct.get(product.id) ?? 0) > 0) return false;
+      if (!product.accountEmail.trim() || !product.accountPassword.trim()) return false;
+      if (accountExpiryStatus(product.accountExpiryDate, endAt) === "expired") return false;
+      if (requestedSen && durationType === "month") {
+        if (requestedSen < CS_MONTH_MIN_SEN) return false;
+        if (Math.round(priceForProduct(product, "month") * 100) !== requestedSen) return false;
+      }
+      return true;
+    }).length;
 
     return plain(free ? "Ada slot kosong." : "Slot penuh sekarang.");
   } catch {
