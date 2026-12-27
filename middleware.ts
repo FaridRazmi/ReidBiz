@@ -5,6 +5,8 @@ export async function middleware(request: NextRequest) {
   if (!authEnabled()) return NextResponse.next();
 
   const { pathname, search } = request.nextUrl;
+  // Public storefront: customers must reach it even when the ledger gate is on.
+  if (pathname === "/" || pathname === "/sewa") return NextResponse.next();
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (await verifySessionToken(token)) return NextResponse.next();
   if (pathname === "/login") return NextResponse.next();
