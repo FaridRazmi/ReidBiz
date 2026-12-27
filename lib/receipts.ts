@@ -23,6 +23,7 @@ const CREATE_RECEIPT_TABLE = `create table if not exists "Receipt" (
 )`;
 
 const ACCOUNT_MIGRATIONS = [
+  `alter table "Receipt" add column if not exists "quotedSen" integer not null default 0`,
   `alter table "Product" add column if not exists "accountEmail" text not null default ''`,
   `alter table "Product" add column if not exists "accountPassword" text not null default ''`,
   `alter table "Product" add column if not exists "accountNote" text not null default ''`,

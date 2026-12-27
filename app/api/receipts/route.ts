@@ -47,6 +47,7 @@ export async function POST(request: Request) {
         customerName: clean(body.customerName, 120),
         customerPhone,
         chatId: clean(body.chatId, 120),
+        quotedSen: typeof body.quotedSen === "number" && Number.isInteger(body.quotedSen) && body.quotedSen > 0 && body.quotedSen < 1000000 ? body.quotedSen : 0,
         amount: clean(body.amount, 40),
         message: clean(body.message, 1000),
         imageData,

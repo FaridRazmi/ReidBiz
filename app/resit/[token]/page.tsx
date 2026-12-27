@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Receipt } from "@prisma/client";
-import { issuedAccounts } from "@/lib/rotation";
+import { planFor, labels, matchReceipt } from "@/lib/receipt-plan";
 import { prisma } from "@/lib/prisma";
 import { formatShopDateTimeFull } from "@/lib/time";
 import { RECEIPT_TOKEN_RE, ensureReceiptTable } from "@/lib/receipts";
@@ -55,46 +55,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
     : "";
   const name = receipt.customerName || "Pelanggan";
 
-  let accounts: { id: number; name: string; available: boolean; ready: boolean }[] = [];
-  if (receipt.status === "pending") {
-    try {
-      const owner = await prisma.user.findUnique({
-        where: { username: "owner" },
-        select: { id: true },
-      });
-      if (owner) {
-        const issued = await issuedAccounts();
-    const now = new Date();
-        const [products, activeGroups] = await Promise.all([
-          prisma.product.findMany({
-            where: { userId: owner.id, isRentable: true },
-            orderBy: { id: "asc" },
-            select: {
-              id: true,
-              name: true,
-              quantity: true,
-              accountEmail: true,
-              accountPassword: true,
-            },
-          }),
-          prisma.rental.groupBy({
-            by: ["productId"],
-            where: { userId: owner.id, status: "active", endAt: { gt: now } },
-            _count: { _all: true },
-          }),
-        ]);
-        const busy = new Map(activeGroups.map((group) => [group.productId, group._count._all]));
-        accounts = products.map((product) => ({
-          id: product.id,
-          name: product.name,
-          available: !issued.has(product.id) && product.quantity > 0 && !(busy.get(product.id) ?? 0),
-          ready: Boolean(product.accountEmail.trim() && product.accountPassword.trim()),
-        }));
-      }
-    } catch {
-      accounts = [];
-    }
-  }
+  const plan = planFor(receipt.quotedSen);
+  const match = receipt.status === "pending" ? await matchReceipt(receipt) : null;
 
   return (
     <Shell>
@@ -135,7 +97,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
             <dd>{name}</dd>
             <dt>Nombor</dt>
             <dd>{receipt.customerPhone ? `+${receipt.customerPhone}` : "Tidak diketahui"}</dd>
-            <dt>Jumlah</dt>
+            <dt>Pelan pelanggan</dt>
+            <dd>{plan ? `${labels[plan]} · RM${(receipt.quotedSen / 100).toFixed(2)}` : "Belum disahkan"}</dd>
+            <dt>Jumlah dalam mesej</dt>
             <dd>{receipt.amount || "Tidak dikesan"}</dd>
             <dt>Diterima</dt>
             <dd>{formatShopDateTimeFull(receipt.createdAt)}</dd>
@@ -174,7 +138,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
       </article>
 
       {receipt.status === "pending" ? (
-        <ReceiptDecisionForm token={receipt.token} accounts={accounts} />
+        <ReceiptDecisionForm token={receipt.token} blocked={match?.error} />
       ) : null}
     </Shell>
   );

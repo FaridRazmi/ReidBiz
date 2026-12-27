@@ -6,18 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { RECEIPT_TOKEN_RE, ensureReceiptTable } from "@/lib/receipts";
 import {
   accountExpiryStatus,
-  isDurationType,
+
   priceForProduct,
-  rentalEndAt,
 } from "@/lib/rental";
+import { matchReceipt } from "@/lib/receipt-plan";
 
 export type ReceiptActionState = { error?: string };
-
-function parseAmount(value: string): number {
-  const match = String(value ?? "").replace(",", ".").match(/\d+(?:\.\d+)?/);
-  const amount = match ? Number(match[0]) : 0;
-  return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : 0;
-}
 
 export async function decideReceipt(
   _prev: ReceiptActionState,
@@ -26,8 +20,6 @@ export async function decideReceipt(
   const token = String(formData.get("token") ?? "");
   const decision = String(formData.get("decision") ?? "");
   const note = String(formData.get("note") ?? "").trim().slice(0, 300);
-  const accountId = Number(formData.get("account_id") ?? 0);
-  const durationType = String(formData.get("duration_type") ?? "");
 
   if (!RECEIPT_TOKEN_RE.test(token)) return { error: "Pautan resit tidak sah." };
   if (decision !== "approved" && decision !== "rejected") return { error: "Keputusan tidak sah." };
@@ -36,15 +28,13 @@ export async function decideReceipt(
     await ensureReceiptTable();
     const receipt = await prisma.receipt.findUnique({
       where: { token },
-      select: { id: true, status: true, customerName: true, customerPhone: true, amount: true },
+      select: { id: true, status: true, customerName: true, customerPhone: true, amount: true, quotedSen: true },
     });
     if (!receipt) return { error: "Resit tidak dijumpai." };
     if (receipt.status !== "pending") return { error: "Resit ini sudah disemak." };
 
     const base = { status: decision, note, reviewedAt: new Date() };
-    const giveAccount = decision === "approved" && Number.isInteger(accountId) && accountId > 0;
-
-    if (!giveAccount) {
+    if (decision === "rejected") {
       await prisma.receipt.updateMany({
         where: { id: receipt.id, status: "pending" },
         data: base,
@@ -53,41 +43,19 @@ export async function decideReceipt(
       return {};
     }
 
-    if (!isDurationType(durationType)) {
-      return { error: "Pilih tempoh sewa untuk akaun yang diberi." };
-    }
-
-    const product = await prisma.product.findFirst({
-      where: { id: accountId, isRentable: true, user: { username: "owner" } },
-    });
-    if (!product) return { error: "Akaun tidak dijumpai." };
-
+    const match = await matchReceipt(receipt);
+    if (!match.product) return { error: match.error };
+    const { product, durationType, now, endAt, price } = match;
     const email = product.accountEmail.trim();
     const password = product.accountPassword.trim();
-    if (!email || !password) {
-      return { error: "Isi email/ID dan password akaun di halaman produk dulu." };
-    }
-
-    const now = new Date();
-    const activeRentals = await prisma.rental.count({
-      where: { productId: product.id, status: "active", endAt: { gt: now } },
-    });
-    if (activeRentals >= Math.max(1, product.quantity)) {
-      return { error: "Akaun ini masih disewa. Pilih akaun yang kosong." };
-    }
-
-    const endAt = rentalEndAt(now, durationType);
-    if (accountExpiryStatus(product.accountExpiryDate, endAt) === "expired") {
-      return { error: "Akaun tamat tempoh sebelum sewa habis. Semak tarikh tamat akaun." };
-    }
-
     const tierPrice = priceForProduct(product, durationType);
-    const price = tierPrice > 0 ? tierPrice : parseAmount(receipt.amount);
 
     const saved = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${product.id} FOR UPDATE`;
       const current = await tx.product.findUnique({ where: { id: product.id } });
-      if (!current?.isRentable || current.quantity < 1 || current.accountEmail !== email ||
+      if (!current?.isRentable || current.quantity < 1 || current.userId !== product.userId ||
+          accountExpiryStatus(current.accountExpiryDate, endAt) === "expired" ||
+          priceForProduct(current, durationType) !== tierPrice || current.accountEmail !== email ||
           current.accountPassword !== password || (await issuedAccounts(tx)).has(product.id) ||
           await tx.rental.count({ where: { productId: product.id, status: "active", endAt: { gt: now } } })) return 0;
       const rental = await tx.rental.create({
@@ -101,7 +69,7 @@ export async function decideReceipt(
           endAt,
           price,
           originalPrice: tierPrice > 0 ? tierPrice : null,
-          isPromo: false,
+          isPromo: tierPrice > price,
           status: "active",
         },
       });
@@ -113,7 +81,7 @@ export async function decideReceipt(
           accountName: product.name,
           accountEmail: email,
           accountPassword: password,
-          accountNote: product.accountNote.trim(),
+          accountNote: current.accountNote.trim(),
           rentalId: rental.id,
         },
       });

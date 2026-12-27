@@ -27,3 +27,4 @@ create table if not exists "Receipt" (
 );
 
 create index if not exists "Receipt_status_idx" on "Receipt" ("status");
+alter table "Receipt" add column if not exists "quotedSen" integer not null default 0;

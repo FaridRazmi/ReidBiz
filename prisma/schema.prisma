@@ -84,6 +84,7 @@ model Receipt {
   customerName  String    @default("")
   customerPhone String    @default("")
   chatId        String    @default("")
+  quotedSen     Int       @default(0)
   amount        String    @default("")
   message       String    @default("")
   imageData     Bytes?
