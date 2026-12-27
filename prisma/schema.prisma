@@ -37,6 +37,9 @@ model Product {
   rentalPriceDay   Decimal? @db.Decimal(10, 2)
   rentalPriceWeek  Decimal? @db.Decimal(10, 2)
   rentalPriceMonth Decimal? @db.Decimal(10, 2)
+  accountEmail     String   @default("")
+  accountPassword  String   @default("")
+  accountNote      String   @default("")
   createdAt        DateTime @default(now())
   sales            Sale[]
   rentals          Rental[]
@@ -87,6 +90,12 @@ model Receipt {
   imageMime     String    @default("image/jpeg")
   status        String    @default("pending")
   note          String    @default("")
+  accountId     Int?
+  accountName   String    @default("")
+  accountEmail  String    @default("")
+  accountPassword String  @default("")
+  accountNote   String    @default("")
+  rentalId      Int?
   reviewedAt    DateTime?
   notifiedAt    DateTime?
   claimToken    String?

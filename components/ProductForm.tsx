@@ -16,6 +16,9 @@ type ProductInput = {
   rentalPriceWeek: string;
   rentalPriceMonth: string;
   accountExpiryDate: string;
+  accountEmail: string;
+  accountPassword: string;
+  accountNote: string;
 };
 
 export default function ProductForm({
@@ -229,6 +232,58 @@ export default function ProductForm({
                     <div className="sb-input-hint">
                       The date this account&apos;s subscription ends. The system warns near
                       expiry and blocks rentals after it lapses.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="col-12">
+                  <div className="p-3 bg-light border rounded mb-0">
+                    <p className="small fw-semibold text-dark mb-1">Account details for the bot</p>
+                    <p className="small text-muted mb-3">
+                      Sent to the customer on WhatsApp the moment a payment receipt is approved.
+                      Leave blank until the login is ready.
+                    </p>
+                    <div className="sb-form-group">
+                      <label htmlFor="account_email" className="sb-label">
+                        Login email / ID
+                      </label>
+                      <input
+                        type="text"
+                        name="account_email"
+                        id="account_email"
+                        className="sb-input"
+                        autoComplete="off"
+                        placeholder="nama@email.com"
+                        defaultValue={product?.accountEmail ?? ""}
+                      />
+                    </div>
+                    <div className="sb-form-group">
+                      <label htmlFor="account_password" className="sb-label">
+                        Password
+                      </label>
+                      <input
+                        type="text"
+                        name="account_password"
+                        id="account_password"
+                        className="sb-input"
+                        autoComplete="off"
+                        placeholder="Password semasa akaun"
+                        defaultValue={product?.accountPassword ?? ""}
+                      />
+                    </div>
+                    <div className="sb-form-group mb-0">
+                      <label htmlFor="account_note" className="sb-label">
+                        Extra instructions (optional)
+                      </label>
+                      <textarea
+                        name="account_note"
+                        id="account_note"
+                        className="sb-input"
+                        rows={2}
+                        maxLength={600}
+                        placeholder="Contoh: Pilih game, jangan ubah tetapan akaun."
+                        defaultValue={product?.accountNote ?? ""}
+                      />
                     </div>
                   </div>
                 </div>

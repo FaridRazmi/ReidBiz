@@ -54,6 +54,46 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
     : "";
   const name = receipt.customerName || "Pelanggan";
 
+  let accounts: { id: number; name: string; available: boolean; ready: boolean }[] = [];
+  if (receipt.status === "pending") {
+    try {
+      const owner = await prisma.user.findUnique({
+        where: { username: "owner" },
+        select: { id: true },
+      });
+      if (owner) {
+        const now = new Date();
+        const [products, activeGroups] = await Promise.all([
+          prisma.product.findMany({
+            where: { userId: owner.id, isRentable: true },
+            orderBy: { id: "asc" },
+            select: {
+              id: true,
+              name: true,
+              quantity: true,
+              accountEmail: true,
+              accountPassword: true,
+            },
+          }),
+          prisma.rental.groupBy({
+            by: ["productId"],
+            where: { userId: owner.id, status: "active", endAt: { gt: now } },
+            _count: { _all: true },
+          }),
+        ]);
+        const busy = new Map(activeGroups.map((group) => [group.productId, group._count._all]));
+        accounts = products.map((product) => ({
+          id: product.id,
+          name: product.name,
+          available: product.quantity > 0 && !(busy.get(product.id) ?? 0),
+          ready: Boolean(product.accountEmail.trim() && product.accountPassword.trim()),
+        }));
+      }
+    } catch {
+      accounts = [];
+    }
+  }
+
   return (
     <Shell>
       <h1 className="rc-title">Semakan resit</h1>
@@ -110,7 +150,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
             <div className="rc-result rc-result-approved">
               <p className="rc-result-title">Resit diluluskan</p>
               <p className="rc-result-copy">
-                Pelanggan akan dimaklumkan melalui WhatsApp. Hantar butiran akaun di chat pelanggan.
+                {receipt.accountName
+                  ? `Butiran akaun ${receipt.accountName} dihantar automatik ke WhatsApp pelanggan.`
+                  : "Pelanggan akan dimaklumkan melalui WhatsApp. Hantar butiran akaun di chat pelanggan."}
               </p>
               {receipt.note ? <p className="rc-quote">Nota: {receipt.note}</p> : null}
             </div>
@@ -129,7 +171,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
         </div>
       </article>
 
-      {receipt.status === "pending" ? <ReceiptDecisionForm token={receipt.token} /> : null}
+      {receipt.status === "pending" ? (
+        <ReceiptDecisionForm token={receipt.token} accounts={accounts} />
+      ) : null}
     </Shell>
   );
 }

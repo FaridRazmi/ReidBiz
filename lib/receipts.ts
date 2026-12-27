@@ -22,6 +22,18 @@ const CREATE_RECEIPT_TABLE = `create table if not exists "Receipt" (
   "createdAt" timestamptz not null default now()
 )`;
 
+const ACCOUNT_MIGRATIONS = [
+  `alter table "Product" add column if not exists "accountEmail" text not null default ''`,
+  `alter table "Product" add column if not exists "accountPassword" text not null default ''`,
+  `alter table "Product" add column if not exists "accountNote" text not null default ''`,
+  `alter table "Receipt" add column if not exists "accountId" integer`,
+  `alter table "Receipt" add column if not exists "accountName" text not null default ''`,
+  `alter table "Receipt" add column if not exists "accountEmail" text not null default ''`,
+  `alter table "Receipt" add column if not exists "accountPassword" text not null default ''`,
+  `alter table "Receipt" add column if not exists "accountNote" text not null default ''`,
+  `alter table "Receipt" add column if not exists "rentalId" integer`,
+];
+
 let tableChecked = false;
 
 /**
@@ -35,6 +47,9 @@ export async function ensureReceiptTable(): Promise<void> {
   await prisma.$executeRawUnsafe(
     `create index if not exists "Receipt_status_idx" on "Receipt" ("status")`,
   );
+  for (const statement of ACCOUNT_MIGRATIONS) {
+    await prisma.$executeRawUnsafe(statement);
+  }
   tableChecked = true;
 }
 

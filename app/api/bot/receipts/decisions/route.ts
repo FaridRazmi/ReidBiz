@@ -32,6 +32,10 @@ export async function GET(request: Request) {
         chatId: true,
         customerName: true,
         note: true,
+        accountName: true,
+        accountEmail: true,
+        accountPassword: true,
+        accountNote: true,
       },
     });
 

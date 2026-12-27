@@ -43,6 +43,9 @@ export default async function EditProductPage({
           product.accountExpiryDate == null
             ? ""
             : toLocalInputValue(product.accountExpiryDate).slice(0, 10),
+        accountEmail: product.accountEmail,
+        accountPassword: product.accountPassword,
+        accountNote: product.accountNote,
       }}
     />
   );

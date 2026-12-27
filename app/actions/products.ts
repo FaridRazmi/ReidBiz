@@ -56,6 +56,16 @@ function rentalFields(formData: FormData) {
   };
 }
 
+function accountFields(formData: FormData) {
+  const isRentable = formData.get("is_rentable") === "on";
+  if (!isRentable) return { accountEmail: "", accountPassword: "", accountNote: "" };
+  return {
+    accountEmail: String(formData.get("account_email") ?? "").trim().slice(0, 200),
+    accountPassword: String(formData.get("account_password") ?? "").trim().slice(0, 200),
+    accountNote: String(formData.get("account_note") ?? "").trim().slice(0, 600),
+  };
+}
+
 function productFields(formData: FormData) {
   const isRentable = formData.get("is_rentable") === "on";
   return {
@@ -66,6 +76,7 @@ function productFields(formData: FormData) {
     buyingPrice: parseMoney(formData, "buying_price"),
     sellingPrice: parseMoney(formData, "selling_price"),
     ...rentalFields(formData),
+    ...accountFields(formData),
   };
 }
 
